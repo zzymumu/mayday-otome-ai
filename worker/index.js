@@ -126,16 +126,35 @@ function makeRelationshipPrompt(value) {
   const affinity=Math.max(0,Math.min(100,Math.round(Number(r.affinity)||0)));
   const interactions=Math.max(0,Math.min(10000,Math.round(Number(r.interactionCount)||0)));
   const dating=r.relationshipStatus==="dating";
+  const recentTopics=Array.isArray(r.recentAffinityEvents)
+    ? r.recentAffinityEvents.slice(-5).map(item=>normalizeAffinityTopic(item?.topic)).filter(Boolean)
+    : [];
   let stage="陌生人";
   if(dating)stage="已確認交往";
   else if(affinity>=75)stage="感情逐漸成熟（尚未確認交往）";
   else if(affinity>=50)stage="曖昧階段";
   else if(affinity>=25)stage="熟悉的朋友";
   else if(affinity>=10)stage="開始認識";
-  return "\n\n【你與玩家目前的獨立關係進度】\n- 關係階段："+stage+"\n- 累積互動："+interactions+" 次\n- 關係指標："+affinity+"/100\n- 嚴格依照此階段說話：陌生人保持禮貌距離；開始認識後才逐步記住細節；朋友階段自然分享與玩笑；曖昧階段才增加試探、害羞與輕微吃醋；只有「已確認交往」才可使用戀人稱呼與親密語氣。\n- 不得把玩家與其他四人的關係或聊天記憶混入你們的關係。\n- 只在本輪玩家訊息確實帶來信任、善意或傷害時調整關係分數；普通寒暄或純資訊問題通常為 0。回覆時請輸出 affinityDelta：-2 至 +2 的整數。";
+  return "\n\n【你與玩家目前的獨立關係進度】\n- 關係階段："+stage+"\n- 累積互動："+interactions+" 次\n- 關係指標："+affinity+"/100\n- 嚴格依照此階段說話：陌生人保持禮貌距離；開始認識後才逐步記住細節；朋友階段自然分享與玩笑；曖昧階段才增加試探、害羞與輕微吃醋；只有「已確認交往」才可使用戀人稱呼與親密語氣。\n- 不得把玩家與其他四人的關係或聊天記憶混入你們的關係。\n- 只評估本輪最新的玩家訊息，結合必要上下文判斷，不得把同一輪多個細節疊加計分；每輪只能選一個最主要的互動類型。\n- 評分類型固定如下：neutral=普通問候、日常寒暄、純資訊問題、一般稱讚或沒有明顯關係進展（0分）；share_life=主動分享新的生活片段或真實興趣（+1）；remember_detail=玩家確實記得並自然提起角色先前說過的喜好或細節（+1）；trust_care=具體、真誠且合乎當下情境的關心，或明顯建立信任（+2）；emotional_exchange=有內容、有來有往且真正加深了解的情感交流（+2）；dismissive=明顯敷衍或輕微不尊重（-1）；hurtful=明確羞辱、惡意傷害或嚴重不尊重（-2）。\n- 正常斗嘴、善意玩笑、不同意見、合理拒絕、普通撒嬌或重複表達喜歡，不自動扣分或加分；不要把角色自己的毒舌或玩笑誤判成玩家傷害。\n- 不得因為玩家單純重複問候、重複稱讚、複製相同內容或反覆要求加分而給正分。普通聊天可以持續自然進行，但沒有新進展就選 neutral。\n- 正向事件必須提供 affinityTopic：用 2 至 12 個中文字簡短概括真正帶來進展的具體主題；同一件事再次談到時，沿用相同主題標籤，不要刻意改名。沒有正向進展時 affinityTopic 留空。\n- 最近已獲得正向加分的主題（若本輪涉及同一件事，必須沿用相同標籤，後端會阻止短期重複加分）："+(recentTopics.length?recentTopics.join("、"):"目前沒有")+"\n- 只輸出上述分類，不自行決定分數；分數由系統固定換算。";
 }
 
-const OUTPUT_FORMAT_PROMPT = "\n\n【輸出格式】\n- 僅輸出一個 JSON 物件，不要 Markdown 程式碼框。格式：{\"reply\":\"可直接傳送的 LINE 訊息，可用換行分成多則氣泡\",\"affinityDelta\":0}。\n- reply 必須是角色直接傳給玩家的訊息，不可包含動作、表情、心理或第三人稱旁白。\n- affinityDelta 必須是 -2、-1、0、1、2 其中一個整數；不得為了討好玩家而每輪都加分。";
+const AFFINITY_EVENT_SCORES = Object.freeze({
+  neutral: 0,
+  share_life: 1,
+  remember_detail: 1,
+  trust_care: 2,
+  emotional_exchange: 2,
+  dismissive: -1,
+  hurtful: -2
+});
+
+function normalizeAffinityTopic(value) {
+  return String(value||"").trim().toLowerCase()
+    .replace(/[\s，。！？、,.!?;；:：'"“”‘’（）()【】\[\]{}「」『』·…—\-]/g,"")
+    .slice(0,48);
+}
+
+const OUTPUT_FORMAT_PROMPT = "\n\n【輸出格式】\n- 僅輸出一個 JSON 物件，不要 Markdown 程式碼框。格式：{\"reply\":\"可直接傳送的 LINE 訊息，可用換行分成多則氣泡\",\"affinityEvent\":\"neutral\",\"affinityTopic\":\"\"}。\n- reply 必須是角色直接傳給玩家的訊息，不可包含動作、表情、心理或第三人稱旁白。\n- affinityEvent 只能是 neutral、share_life、remember_detail、trust_care、emotional_exchange、dismissive、hurtful 其中一個；不要輸出分數。\n- affinityTopic 只在正向事件時填寫 2 至 12 個中文字的穩定主題標籤，否則留空。不得輸出 affinityDelta。";
 
 function makeSystemPrompt(characterId,body) {
   return getCharacterPrompt(characterId)+"\n\n"+MAYDAY_PUBLIC_HISTORY+"\n\n"+(CHARACTER_FACTS[characterId]||CHARACTER_FACTS.monster)+makePlayerProfilePrompt(body.playerProfile)+makeRelationshipPrompt(body.relationship)+makeCurrentDatePrompt(body.currentTime)+OUTPUT_FORMAT_PROMPT;
@@ -143,21 +162,23 @@ function makeSystemPrompt(characterId,body) {
 
 function parseCharacterEnvelope(value) {
   const source=String(value||"").trim();
-  const clampDelta=value=>{
-    const n=Number(value);
-    return Number.isFinite(n)?Math.max(-2,Math.min(2,Math.round(n))):0;
-  };
+  const validEvents=new Set(Object.keys(AFFINITY_EVENT_SCORES));
   const cleanReply=value=>String(value||"")
     .replace(/^\s*["']?reply["']?\s*[:：]\s*/i,"")
     .split(/\r?\n/)
-    .filter(line=>!/^\s*["']*affinityDelta["']*\s*[:：=]?\s*-?\d+\s*[,}]*\s*$/i.test(line.trim()))
+    .filter(line=>!/^\s*["']*(?:affinityEvent|affinityTopic|affinityDelta)["']*\s*[:：=]?\s*[^,}]*\s*[,}]*\s*$/i.test(line.trim()))
     .join("\n")
     .trim();
   const readObject=candidate=>{
     try {
       const parsed=JSON.parse(candidate);
       if(parsed&&typeof parsed.reply==="string") {
-        return {reply:cleanReply(parsed.reply),affinityDelta:clampDelta(parsed.affinityDelta),valid:true};
+        const event=String(parsed.affinityEvent||"neutral").trim();
+        return {
+          reply:cleanReply(parsed.reply),
+          affinityEvent:validEvents.has(event)?event:"neutral",
+          affinityTopic:typeof parsed.affinityTopic==="string"?parsed.affinityTopic.slice(0,48):""
+        };
       }
     } catch {}
     return null;
@@ -169,11 +190,37 @@ function parseCharacterEnvelope(value) {
     const extracted=readObject(match[0]);
     if(extracted)return extracted;
   }
-  const deltaMatch=source.match(/["']?affinityDelta["']?\s*[:：=]?\s*(-?\d+)/i);
-  const replyMatch=source.match(/(?:^|\n)\s*["']?reply["']?\s*[:：]\s*([\s\S]*?)(?=\n\s*["']?affinityDelta["']?\s*[:：=]?\s*-?\d+|$)/i);
-  let plain=replyMatch?replyMatch[1]:source;
-  plain=cleanReply(plain);
-  return {reply:plain,affinityDelta:deltaMatch?clampDelta(deltaMatch[1]):0,valid:!!plain};
+  const eventMatch=source.match(/["']?affinityEvent["']?\s*[:：=]\s*["']?([a-z_]+)["']?/i);
+  const topicMatch=source.match(/["']?affinityTopic["']?\s*[:：=]\s*["']([^"']*)["']/i);
+  const replyMatch=source.match(/(?:^|\n)\s*["']?reply["']?\s*[:：]\s*([\s\S]*?)(?=\n\s*["']?(?:affinityEvent|affinityTopic)["']?\s*[:：=]|$)/i);
+  const plain=cleanReply(replyMatch?replyMatch[1]:source);
+  const event=eventMatch?eventMatch[1]:"neutral";
+  return {
+    reply:plain,
+    affinityEvent:validEvents.has(event)?event:"neutral",
+    affinityTopic:topicMatch?topicMatch[1].slice(0,48):""
+  };
+}
+
+function resolveAffinityAward(envelope, relationship) {
+  const event=Object.prototype.hasOwnProperty.call(AFFINITY_EVENT_SCORES,envelope?.affinityEvent)
+    ? envelope.affinityEvent
+    : "neutral";
+  const topic=normalizeAffinityTopic(envelope?.affinityTopic);
+  let delta=AFFINITY_EVENT_SCORES[event];
+  let reason="classified";
+  if(delta>0) {
+    const recent=Array.isArray(relationship?.recentAffinityEvents)?relationship.recentAffinityEvents.slice(-5):[];
+    const repeated=recent.some(item=>normalizeAffinityTopic(item?.topic)===topic);
+    if(!topic) {
+      delta=0;
+      reason="missing_topic";
+    } else if(repeated) {
+      delta=0;
+      reason="repeated_topic";
+    }
+  }
+  return {affinityEvent:event,affinityTopic:topic,affinityDelta:delta,affinityReason:reason};
 }
 
 function makeCurrentDatePrompt(currentTime) {
@@ -432,9 +479,12 @@ export default {
         finalText = "妳真的很會欸。";
       }
 
+      const affinityAward=resolveAffinityAward(envelope,body.relationship);
       return reply({
         reply: convertToTraditionalTaiwan(finalText),
-        affinityDelta: envelope.affinityDelta,
+        affinityDelta: affinityAward.affinityDelta,
+        affinityEvent: affinityAward.affinityEvent,
+        affinityTopic: affinityAward.affinityTopic,
         used: userCount,
         remaining: MAX_USER_MESSAGES - userCount,
         model: selectedModel

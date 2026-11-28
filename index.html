@@ -876,6 +876,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const line=String(value??"").trim().replace(/^[\s"'{}]+|[\s"',}]+$/g,"").trim();
     return /^(?:affinityDelta|affinity_delta|relationshipDelta|好感度(?:變化|变化)?)\s*[:：=]?\s*-?\d+$/i.test(line);
   }
+  function normalizeLineAffinityTopic(value){
+    return String(value??"").trim().toLowerCase().replace(/[\s，。！？、,.!?;；:：'"“”‘’（）()【】\[\]{}「」『』·…—\-]/g,"").slice(0,48);
+  }
   function splitAssistantReply(value){
     return String(value??"").replaceAll("\r","").split("\n").map(part=>part.trim()).filter(part=>part&&!isInternalAiMetadataLine(part));
   }
@@ -893,7 +896,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const saved=lineStorage.chats[characterId]||{};
       const storedMessages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&(m.type!=="image"||typeof m.imageData==="string")):[];
       const messages=storedMessages.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).filter(m=>m.role!=="assistant"||!isInternalAiMetadataLine(m.content)).slice(-100);
-      return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",affinity:Number.isFinite(Number(saved.affinity))?Math.max(0,Math.min(100,Math.round(Number(saved.affinity)))):0,interactionCount:Number.isFinite(Number(saved.interactionCount))?Math.max(0,Math.min(10000,Math.round(Number(saved.interactionCount)))):0,relationshipStatus:saved.relationshipStatus==="dating"?"dating":"single",messages};
+      const recentAffinityEvents=Array.isArray(saved.recentAffinityEvents)?saved.recentAffinityEvents.filter(item=>item&&typeof item.topic==="string"&&typeof item.event==="string").slice(-5):[];
+      return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",affinity:Number.isFinite(Number(saved.affinity))?Math.max(0,Math.min(100,Math.round(Number(saved.affinity)))):0,interactionCount:Number.isFinite(Number(saved.interactionCount))?Math.max(0,Math.min(10000,Math.round(Number(saved.interactionCount)))):0,relationshipStatus:saved.relationshipStatus==="dating"?"dating":"single",recentAffinityEvents,messages};
     }catch{return {remark:"",messages:[]}}
   }
   const lineStates=Object.fromEntries(CHARACTERS.map(character=>[character.id,loadLineState(character.id)]));
@@ -908,7 +912,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     try{
       lineStorage.playerAvatar=playerAvatar;
       lineStorage.playerProfile=playerProfile;
-      lineStorage.chats[currentCharacterId]={remark:lineState.remark||"",affinity:lineState.affinity||0,interactionCount:lineState.interactionCount||0,relationshipStatus:lineState.relationshipStatus||"single",messages:lineState.messages.slice(-100)};
+      lineStorage.chats[currentCharacterId]={remark:lineState.remark||"",affinity:lineState.affinity||0,interactionCount:lineState.interactionCount||0,relationshipStatus:lineState.relationshipStatus||"single",recentAffinityEvents:(lineState.recentAffinityEvents||[]).slice(-5),messages:lineState.messages.slice(-100)};
       localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify(lineStorage));
     }catch{showToast("儲存空間不足，請換一張較小的圖片")}
   }
@@ -1107,7 +1111,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
     const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:currentCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),playerProfile:playerProfile,relationship:{affinity:lineState.affinity,interactionCount:lineState.interactionCount,relationshipStatus:lineState.relationshipStatus}})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:currentCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),playerProfile:playerProfile,relationship:{affinity:lineState.affinity,interactionCount:lineState.interactionCount,relationshipStatus:lineState.relationshipStatus,recentAffinityEvents:(lineState.recentAffinityEvents||[]).slice(-5)}})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
@@ -1120,6 +1124,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       lineState.interactionCount=Math.min(10000,(lineState.interactionCount||0)+1);
       const delta=Number.isFinite(Number(data.affinityDelta))?Math.max(-2,Math.min(2,Math.round(Number(data.affinityDelta)))):0;
       lineState.affinity=Math.max(0,Math.min(100,(lineState.affinity||0)+delta));
+      if(delta>0&&typeof data.affinityTopic==="string"&&data.affinityTopic.trim()){
+        const nextEvent={topic:data.affinityTopic.slice(0,48),event:typeof data.affinityEvent==="string"?data.affinityEvent:"share_life"};
+        lineState.recentAffinityEvents=[...(lineState.recentAffinityEvents||[]).filter(item=>normalizeLineAffinityTopic(item.topic)!==normalizeLineAffinityTopic(nextEvent.topic)),nextEvent].slice(-5);
+      }
       saveLineState();linePendingMessage=null;lineSending=false;renderLine();
     }catch(error){
       linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
