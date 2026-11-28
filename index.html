@@ -1121,14 +1121,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const now=Date.now();
       replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,time:now}));
       lineState.messages=lineState.messages.slice(-100);
-      lineState.interactionCount=Math.min(10000,(lineState.interactionCount||0)+1);
-      const delta=Number.isFinite(Number(data.affinityDelta))?Math.max(-2,Math.min(2,Math.round(Number(data.affinityDelta)))):0;
-      lineState.affinity=Math.max(0,Math.min(100,(lineState.affinity||0)+delta));
-      if(delta>0&&typeof data.affinityTopic==="string"&&data.affinityTopic.trim()){
-        const nextEvent={topic:data.affinityTopic.slice(0,48),event:typeof data.affinityEvent==="string"?data.affinityEvent:"share_life"};
-        lineState.recentAffinityEvents=[...(lineState.recentAffinityEvents||[]).filter(item=>normalizeLineAffinityTopic(item.topic)!==normalizeLineAffinityTopic(nextEvent.topic)),nextEvent].slice(-5);
-      }
+      const previousInteractionCount=Math.max(0,Math.min(10000,Math.round(Number(lineState.interactionCount)||0)));
+      const nextInteractionCount=Math.min(10000,previousInteractionCount+1);
+      lineState.interactionCount=nextInteractionCount;
+      const previousAffinity=Math.max(0,Math.min(100,Math.round(Number(lineState.affinity)||0)));
+      const milestoneReached=nextInteractionCount>previousInteractionCount&&nextInteractionCount%10===0;
+      lineState.affinity=milestoneReached?Math.min(100,previousAffinity+5):previousAffinity;
+      const affinityActuallyIncreased=lineState.affinity>previousAffinity;
       saveLineState();linePendingMessage=null;lineSending=false;renderLine();
+      if(affinityActuallyIncreased)showToast("相處滿 "+nextInteractionCount+" 次，好感度 +5 ♡");
     }catch(error){
       linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
     }
