@@ -856,7 +856,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   ];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
   function splitAssistantReply(value){
-    return String(value??"").replace(/\\r\\n?/g,"\\n").split(/\\n+/).map(part=>part.trim()).filter(Boolean);
+    return String(value??"").replaceAll("\r","").split("\n").map(part=>part.trim()).filter(Boolean);
   }
   function loadLineStorage(){
     try{
