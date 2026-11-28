@@ -170,18 +170,14 @@ function makeRelationshipPrompt(value) {
   const affinity=Math.max(0,Math.min(100,Math.round(Number(r.affinity)||0)));
   const interactions=Math.max(0,Math.min(10000,Math.round(Number(r.interactionCount)||0)));
   const dating=r.relationshipStatus==="dating";
-  const recentTopics=Array.isArray(r.recentAffinityEvents)
-    ? r.recentAffinityEvents.slice(-5).map(item=>normalizeAffinityTopic(item?.topic)).filter(Boolean)
-    : [];
   let stage="陌生人";
   if(dating)stage="已確認交往";
   else if(affinity>=75)stage="感情逐漸成熟（尚未確認交往）";
   else if(affinity>=50)stage="曖昧階段";
   else if(affinity>=25)stage="熟悉的朋友";
   else if(affinity>=10)stage="開始認識";
-  return "\n\n【你與玩家目前的獨立關係進度】\n- 關係階段："+stage+"\n- 累積互動："+interactions+" 次\n- 關係指標："+affinity+"/100\n- 嚴格依照此階段說話：陌生人保持禮貌距離；開始認識後才逐步記住細節；朋友階段自然分享與玩笑；曖昧階段才增加試探、害羞與輕微吃醋；只有「已確認交往」才可使用戀人稱呼與親密語氣。\n- 不得把玩家與其他四人的關係或聊天記憶混入你們的關係。\n- 只評估本輪最新的玩家訊息，結合必要上下文判斷，不得把同一輪多個細節疊加計分；每輪只能選一個最主要的互動類型。\n- 評分類型固定如下：neutral=普通問候、日常寒暄、純資訊問題、一般稱讚或沒有明顯關係進展（0分）；share_life=主動分享新的生活片段或真實興趣（+1）；remember_detail=玩家確實記得並自然提起角色先前說過的喜好或細節（+1）；trust_care=具體、真誠且合乎當下情境的關心，或明顯建立信任（+2）；emotional_exchange=有內容、有來有往且真正加深了解的情感交流（+2）；dismissive=明顯敷衍或輕微不尊重（-1）；hurtful=明確羞辱、惡意傷害或嚴重不尊重（-2）。\n- 正常斗嘴、善意玩笑、不同意見、合理拒絕、普通撒嬌或重複表達喜歡，不自動扣分或加分；不要把角色自己的毒舌或玩笑誤判成玩家傷害。\n- 不得因為玩家單純重複問候、重複稱讚、複製相同內容或反覆要求加分而給正分。普通聊天可以持續自然進行，但沒有新進展就選 neutral。\n- 正向事件必須提供 affinityTopic：用 2 至 12 個中文字簡短概括真正帶來進展的具體主題；同一件事再次談到時，沿用相同主題標籤，不要刻意改名。沒有正向進展時 affinityTopic 留空。\n- 最近已獲得正向加分的主題（若本輪涉及同一件事，必須沿用相同標籤，後端會阻止短期重複加分）："+(recentTopics.length?recentTopics.join("、"):"目前沒有")+"\n- 只輸出上述分類，不自行決定分數；分數由系統固定換算。";
+  return "\n\n【你與玩家目前的獨立關係進度】\n- 關係階段："+stage+"\n- 累積互動："+interactions+" 次\n- 關係指標："+affinity+"/100\n- 嚴格依照此階段說話：陌生人保持禮貌距離；開始認識後才逐步記住細節；朋友階段自然分享與玩笑；曖昧階段才增加試探、害羞與輕微吃醋；只有「已確認交往」才可使用戀人稱呼與親密語氣。\n- 不得把玩家與其他四人的關係或聊天記憶混入你們的關係。\n- 好感度完全由遊戲固定規則計算：每成功完成 10 次玩家發送訊息，增加 5 點；不論訊息內容、長短或話題都一樣。\n- 不要評估玩家這句話值不值得加分，不要自行加分或扣分，也不要為了增加好感而要求玩家分享特定內容。\n- 普通聊天、玩笑、撒嬌、分享生活都照角色本身的個性自然回覆，不要在對話中提及計分規則。";
 }
-
 const AFFINITY_EVENT_SCORES = Object.freeze({
   neutral: 0,
   share_life: 1,
@@ -198,7 +194,7 @@ function normalizeAffinityTopic(value) {
     .slice(0,48);
 }
 
-const OUTPUT_FORMAT_PROMPT = "\n\n【輸出格式】\n- 僅輸出一個 JSON 物件，不要 Markdown 程式碼框。格式：{\"reply\":\"可直接傳送的 LINE 訊息，可用換行分成多則氣泡\",\"affinityEvent\":\"neutral\",\"affinityTopic\":\"\"}。\n- reply 必須是角色直接傳給玩家的訊息，不可包含動作、表情、心理或第三人稱旁白。\n- affinityEvent 只能是 neutral、share_life、remember_detail、trust_care、emotional_exchange、dismissive、hurtful 其中一個；不要輸出分數。\n- affinityTopic 只在正向事件時填寫 2 至 12 個中文字的穩定主題標籤，否則留空。不得輸出 affinityDelta。";
+const OUTPUT_FORMAT_PROMPT = "\n\n【輸出格式】\n- 僅輸出一個 JSON 物件，不要 Markdown 程式碼框。格式：{\\"reply\\":\\"可直接傳送的 LINE 訊息，可用換行分成多則氣泡\\"}。\n- reply 必須是角色直接傳給玩家的訊息，不可包含動作、表情、心理或第三人稱旁白。";
 
 function makeSystemPrompt(characterId,body) {
   return getCharacterPrompt(characterId)+"\n\n"+MAYDAY_PUBLIC_HISTORY+"\n\n"+(CHARACTER_FACTS[characterId]||CHARACTER_FACTS.monster)+makeCharacterAgePrompt(characterId,body.currentTime)+makePlayerProfilePrompt(body.playerProfile)+makeRelationshipPrompt(body.relationship)+makeCurrentDatePrompt(body.currentTime)+OUTPUT_FORMAT_PROMPT;
@@ -246,25 +242,8 @@ function parseCharacterEnvelope(value) {
   };
 }
 
-function resolveAffinityAward(envelope, relationship) {
-  const event=Object.prototype.hasOwnProperty.call(AFFINITY_EVENT_SCORES,envelope?.affinityEvent)
-    ? envelope.affinityEvent
-    : "neutral";
-  const topic=normalizeAffinityTopic(envelope?.affinityTopic);
-  let delta=AFFINITY_EVENT_SCORES[event];
-  let reason="classified";
-  if(delta>0) {
-    const recent=Array.isArray(relationship?.recentAffinityEvents)?relationship.recentAffinityEvents.slice(-5):[];
-    const repeated=recent.some(item=>normalizeAffinityTopic(item?.topic)===topic);
-    if(!topic) {
-      delta=0;
-      reason="missing_topic";
-    } else if(repeated) {
-      delta=0;
-      reason="repeated_topic";
-    }
-  }
-  return {affinityEvent:event,affinityTopic:topic,affinityDelta:delta,affinityReason:reason};
+function resolveAffinityAward() {
+  return {affinityEvent:"neutral",affinityTopic:"",affinityDelta:0,affinityReason:"fixed_ten_message_milestone"};
 }
 
 function makeCurrentDatePrompt(currentTime) {
