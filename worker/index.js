@@ -194,7 +194,7 @@ function normalizeAffinityTopic(value) {
     .slice(0,48);
 }
 
-const OUTPUT_FORMAT_PROMPT = "\n\n【輸出格式】\n- 僅輸出一個 JSON 物件，不要 Markdown 程式碼框。格式：{\\"reply\\":\\"可直接傳送的 LINE 訊息，可用換行分成多則氣泡\\"}。\n- reply 必須是角色直接傳給玩家的訊息，不可包含動作、表情、心理或第三人稱旁白。";
+const OUTPUT_FORMAT_PROMPT = "\n\n【輸出格式】\n- 僅輸出一個 JSON 物件，不要 Markdown 程式碼框。格式：{\"reply\":\"可直接傳送的 LINE 訊息，可用換行分成多則氣泡\"}。\n- reply 必須是角色直接傳給玩家的訊息，不可包含動作、表情、心理或第三人稱旁白。";
 
 function makeSystemPrompt(characterId,body) {
   return getCharacterPrompt(characterId)+"\n\n"+MAYDAY_PUBLIC_HISTORY+"\n\n"+(CHARACTER_FACTS[characterId]||CHARACTER_FACTS.monster)+makeCharacterAgePrompt(characterId,body.currentTime)+makePlayerProfilePrompt(body.playerProfile)+makeRelationshipPrompt(body.relationship)+makeCurrentDatePrompt(body.currentTime)+OUTPUT_FORMAT_PROMPT;
