@@ -383,7 +383,7 @@ export default {
                 { role: "system", content: makeSystemPrompt(characterId,body) },
                 ...messages,
                 { role: "assistant", content: finalText },
-                { role: "user", content: "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給女朋友的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" }
+                { role: "user", content: "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給玩家的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" }
               ],
               thinking: { type: "disabled" },
               max_tokens: 220,
