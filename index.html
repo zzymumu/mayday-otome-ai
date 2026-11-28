@@ -872,8 +872,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     {id:"kuanyou",name:"劉冠佑",nickname:"冠佑",initial:"佑",color:"#b49bbd"}
   ];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
+  function isInternalAiMetadataLine(value){
+    const line=String(value??"").trim().replace(/^[\s"'{}]+|[\s"',}]+$/g,"").trim();
+    return /^(?:affinityDelta|affinity_delta|relationshipDelta|好感度(?:變化|变化)?)\s*[:：=]?\s*-?\d+$/i.test(line);
+  }
   function splitAssistantReply(value){
-    return String(value??"").replaceAll("\r","").split("\n").map(part=>part.trim()).filter(Boolean);
+    return String(value??"").replaceAll("\\r","").split("\\n").map(part=>part.trim()).filter(part=>part&&!isInternalAiMetadataLine(part));
   }
   function loadLineStorage(){
     try{
@@ -888,7 +892,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     try{
       const saved=lineStorage.chats[characterId]||{};
       const storedMessages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&(m.type!=="image"||typeof m.imageData==="string")):[];
-      const messages=storedMessages.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).slice(-100);
+      const messages=storedMessages.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).filter(m=>m.role!=="assistant"||!isInternalAiMetadataLine(m.content)).slice(-100);
       return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",affinity:Number.isFinite(Number(saved.affinity))?Math.max(0,Math.min(100,Math.round(Number(saved.affinity)))):0,interactionCount:Number.isFinite(Number(saved.interactionCount))?Math.max(0,Math.min(10000,Math.round(Number(saved.interactionCount)))):0,relationshipStatus:saved.relationshipStatus==="dating"?"dating":"single",messages};
     }catch{return {remark:"",messages:[]}}
   }

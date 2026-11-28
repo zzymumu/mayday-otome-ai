@@ -143,18 +143,37 @@ function makeSystemPrompt(characterId,body) {
 
 function parseCharacterEnvelope(value) {
   const source=String(value||"").trim();
-  try {
-    const parsed=JSON.parse(source);
-    if(parsed&&typeof parsed.reply==="string")return {reply:parsed.reply,affinityDelta:Number.isFinite(Number(parsed.affinityDelta))?Math.max(-2,Math.min(2,Math.round(Number(parsed.affinityDelta)))):0};
-  } catch {}
+  const clampDelta=value=>{
+    const n=Number(value);
+    return Number.isFinite(n)?Math.max(-2,Math.min(2,Math.round(n))):0;
+  };
+  const cleanReply=value=>String(value||"")
+    .replace(/^\s*["']?reply["']?\s*[:：]\s*/i,"")
+    .split(/\r?\n/)
+    .filter(line=>!/^\s*["']*affinityDelta["']*\s*[:：=]?\s*-?\d+\s*[,}]*\s*$/i.test(line.trim()))
+    .join("\n")
+    .trim();
+  const readObject=candidate=>{
+    try {
+      const parsed=JSON.parse(candidate);
+      if(parsed&&typeof parsed.reply==="string") {
+        return {reply:cleanReply(parsed.reply),affinityDelta:clampDelta(parsed.affinityDelta),valid:true};
+      }
+    } catch {}
+    return null;
+  };
+  const direct=readObject(source);
+  if(direct)return direct;
   const match=source.match(/\{[\s\S]*\}/);
   if(match) {
-    try {
-      const parsed=JSON.parse(match[0]);
-      if(parsed&&typeof parsed.reply==="string")return {reply:parsed.reply,affinityDelta:Number.isFinite(Number(parsed.affinityDelta))?Math.max(-2,Math.min(2,Math.round(Number(parsed.affinityDelta)))):0};
-    } catch {}
+    const extracted=readObject(match[0]);
+    if(extracted)return extracted;
   }
-  return {reply:source,affinityDelta:0};
+  const deltaMatch=source.match(/["']?affinityDelta["']?\s*[:：=]?\s*(-?\d+)/i);
+  const replyMatch=source.match(/(?:^|\n)\s*["']?reply["']?\s*[:：]\s*([\s\S]*?)(?=\n\s*["']?affinityDelta["']?\s*[:：=]?\s*-?\d+|$)/i);
+  let plain=replyMatch?replyMatch[1]:source;
+  plain=cleanReply(plain);
+  return {reply:plain,affinityDelta:deltaMatch?clampDelta(deltaMatch[1]):0,valid:!!plain};
 }
 
 function makeCurrentDatePrompt(currentTime) {
@@ -369,6 +388,9 @@ export default {
 
       let envelope=parseCharacterEnvelope(rawText);
       let finalText = envelope.reply.trim();
+      if (!finalText) {
+        return reply({ error: "AI 回覆格式暫時不正確，請再傳一次訊息。" }, 502, origin);
+      }
       if (finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
           const repair = await fetch("https://api.deepseek.com/chat/completions", {
