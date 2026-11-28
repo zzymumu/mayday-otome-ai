@@ -331,6 +331,23 @@ button{border:0;cursor:pointer}
 .line-profile .line-avatar{width:49px;height:49px;flex:0 0 49px}
 .line-profile:active,.line-friend-row:active{background:#f8f9fa}
 .line-profile-page{flex:1;min-height:0;overflow:auto;background:#f7f8f9}
+.player-profile-form{margin-top:12px;background:#fff;padding:18px;display:flex;flex-direction:column;gap:12px}
+.player-profile-section-title{font-size:13px;font-weight:750;color:#06a94d;padding:8px 0 1px;border-bottom:1px solid #eef0f2}
+.player-profile-field{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#505861}
+.player-profile-field input,.player-profile-field textarea{width:100%;border:1px solid #e0e4e8;border-radius:9px;background:#fff;color:#202329;padding:11px 12px;font:inherit;font-size:14px;outline:none;box-sizing:border-box}
+.player-profile-field textarea{resize:vertical;line-height:1.55}
+.player-profile-field input:focus,.player-profile-field textarea:focus{border-color:#06c755;box-shadow:0 0 0 2px #06c75518}
+.player-profile-note{font-size:11px;line-height:1.6;color:#969ca3}
+.relationship-card{margin:12px 0;background:#fff;padding:18px}
+.relationship-title{font-size:13px;color:#777f87}
+.relationship-stage{margin-top:7px;font-size:19px;font-weight:750;color:#202329}
+.relationship-progress{height:7px;border-radius:9px;background:#edf0f2;margin-top:13px;overflow:hidden}
+.relationship-progress span{display:block;height:100%;border-radius:9px;background:#06c755;transition:width .25s ease}
+.relationship-score{margin-top:8px;font-size:11px;color:#9299a0}
+.relationship-hint{margin-top:14px;padding:11px 12px;border-radius:9px;background:#f6f8f8;color:#858d95;font-size:12px;line-height:1.6}
+.relationship-confirm{margin-top:14px;width:100%;height:43px;border-radius:9px;background:#06c755;color:#fff;font-size:14px;font-weight:700}
+.relationship-confirmed{margin-top:14px;padding:11px 12px;border-radius:9px;background:#f0faf3;color:#159447;font-size:13px;font-weight:650;text-align:center}
+
 .line-profile-hero{display:flex;flex-direction:column;align-items:center;padding:34px 20px 28px;background:#fff}
 .line-profile-large{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#edf0f2;color:#9ca2a9;font-size:38px}
 .line-profile-large img{width:100%;height:100%;object-fit:cover}
@@ -861,17 +878,18 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function loadLineStorage(){
     try{
       const saved=JSON.parse(localStorage.getItem(LINE_STORAGE_KEY)||"{}");
-      return {playerAvatar:typeof saved.playerAvatar==="string"?saved.playerAvatar:"",chats:saved.chats&&typeof saved.chats==="object"?saved.chats:{}};
+      return {playerAvatar:typeof saved.playerAvatar==="string"?saved.playerAvatar:"",playerProfile:saved.playerProfile&&typeof saved.playerProfile==="object"?saved.playerProfile:{},chats:saved.chats&&typeof saved.chats==="object"?saved.chats:{}};
     }catch{return {playerAvatar:"",chats:{}}}
   }
   const lineStorage=loadLineStorage();
   let playerAvatar=lineStorage.playerAvatar;
+  let playerProfile={displayName:"",age:"",pronouns:"",city:"",school:"",major:"",occupation:"",personality:"",interests:"",bio:"",completed:false,...lineStorage.playerProfile};
   function loadLineState(characterId){
     try{
       const saved=lineStorage.chats[characterId]||{};
       const storedMessages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&(m.type!=="image"||typeof m.imageData==="string")):[];
       const messages=storedMessages.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).slice(-100);
-      return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",messages};
+      return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",affinity:Number.isFinite(Number(saved.affinity))?Math.max(0,Math.min(100,Math.round(Number(saved.affinity)))):0,interactionCount:Number.isFinite(Number(saved.interactionCount))?Math.max(0,Math.min(10000,Math.round(Number(saved.interactionCount)))):0,relationshipStatus:saved.relationshipStatus==="dating"?"dating":"single",messages};
     }catch{return {remark:"",messages:[]}}
   }
   const lineStates=Object.fromEntries(CHARACTERS.map(character=>[character.id,loadLineState(character.id)]));
@@ -885,7 +903,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function saveLineState(){
     try{
       lineStorage.playerAvatar=playerAvatar;
-      lineStorage.chats[currentCharacterId]={remark:lineState.remark||"",messages:lineState.messages.slice(-100)};
+      lineStorage.playerProfile=playerProfile;
+      lineStorage.chats[currentCharacterId]={remark:lineState.remark||"",affinity:lineState.affinity||0,interactionCount:lineState.interactionCount||0,relationshipStatus:lineState.relationshipStatus||"single",messages:lineState.messages.slice(-100)};
       localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify(lineStorage));
     }catch{showToast("儲存空間不足，請換一張較小的圖片")}
   }
@@ -941,11 +960,25 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return lineTop("錢包",'<button data-toast="更多服務">•••</button>')+'<div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.wallet+'</div><strong>LINE 錢包</strong><p>相關服務會顯示在這裡</p></div></div>'+lineTabsHtml();
   }
   function lineProfilePage(){
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+(playerAvatar?'<img src="'+playerAvatar+'" alt="我的頭像">':'＋')+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">頭像只會儲存在這台裝置的瀏覽器</div></div><div class="line-profile-settings"><div class="line-profile-setting">顯示名稱 <span>我的個人資料</span></div><div class="line-profile-setting">個人狀態 <span>設定狀態訊息</span></div></div><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
+    const p=playerProfile;
+    const field=(key,label,placeholder,max=80)=>'<label class="player-profile-field"><span>'+label+'</span><input name="'+key+'" maxlength="'+max+'" value="'+lineEscape(p[key]||"")+'" placeholder="'+placeholder+'"></label>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人身份</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+(playerAvatar?'<img src="'+playerAvatar+'" alt="我的頭像">':'＋')+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">設定你的身份，五個人會依照你提供的資料認識你</div></div><form class="player-profile-form" id="playerProfileForm"><div class="player-profile-section-title">基本資料</div>'+field("displayName","姓名／暱稱","想讓他們怎麼稱呼你",32)+'<label class="player-profile-field"><span>年齡</span><input name="age" type="number" min="18" max="99" value="'+lineEscape(p.age||"")+'" placeholder="選填"></label>'+field("pronouns","稱呼偏好","例如：妳／你／名字",20)+field("city","所在城市","例如：台北、台中、香港",40)+'<div class="player-profile-section-title">學業與工作</div>'+field("school","學校","例如：台灣大學",60)+field("major","科系／專業","例如：設計系、社會系",60)+field("occupation","職業／身份","例如：大學生、設計師、上班族",60)+'<div class="player-profile-section-title">認識你</div>'+field("personality","性格","例如：慢熱、外向、愛開玩笑",100)+field("interests","興趣","例如：音樂、攝影、旅行",120)+'<label class="player-profile-field"><span>自我介紹</span><textarea name="bio" maxlength="500" rows="4" placeholder="想讓他們知道的其他事情">'+lineEscape(p.bio||"")+'</textarea></label><div class="player-profile-note">除姓名／暱稱外，其餘欄位都可留白。資料只用於遊戲對話；請勿填寫住址、電話或其他敏感資料。</div><button class="line-remark-save" type="submit">儲存我的身份</button></form><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
+  }
+  function getRelationshipStage(state){
+    if(state.relationshipStatus==="dating")return "已確認交往";
+    if(state.affinity>=75)return "感情逐漸成熟";
+    if(state.affinity>=50)return "曖昧中";
+    if(state.affinity>=25)return "熟悉的朋友";
+    if(state.affinity>=10)return "開始認識";
+    return "陌生人";
   }
   function lineFriendProfilePage(){
-    const character=currentCharacter();
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+lineCharacterAvatar(currentCharacterId,"line-profile-large")+'</div><div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">LINE 名稱：'+lineEscape(character.name)+' · '+lineEscape(character.nickname)+'</div></div><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變角色身份或其他人的聊天記憶。留空後儲存即可恢復原名稱。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    const character=currentCharacter(),stage=getRelationshipStage(lineState),score=Math.max(0,Math.min(100,lineState.affinity||0));
+    const canConfirm=score>=75&&lineState.interactionCount>=25&&lineState.relationshipStatus!=="dating";
+    const relationshipAction=lineState.relationshipStatus==="dating"
+      ? '<div class="relationship-confirmed">♡　你們已經正式交往</div>'
+      : (canConfirm?'<button class="relationship-confirm" data-line-action="confirm-relationship">確認和他正式交往</button>':'<div class="relationship-hint">隨著一次次聊天慢慢累積信任。當感情成熟時，這裡會出現確認關係的選項。</div>');
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+lineCharacterAvatar(currentCharacterId,"line-profile-large")+'</div><div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">LINE 名稱：'+lineEscape(character.name)+' · '+lineEscape(character.nickname)+'</div></div><div class="relationship-card"><div class="relationship-title">你們的關係</div><div class="relationship-stage">'+stage+'</div><div class="relationship-progress"><span style="width:'+score+'%"></span></div><div class="relationship-score">'+score+' / 100 · 已互動 '+lineState.interactionCount+' 次</div>'+relationshipAction+'</div><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變角色身份或其他人的聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -1007,6 +1040,19 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     saveLineState();renderLine();
     showToast(lineState.remark?"備註名稱已更新":"已恢復原本名稱");
   }
+  function savePlayerProfile(){
+    const form=$("#playerProfileForm");if(!form)return;
+    const data=new FormData(form),next={};
+    ["displayName","age","pronouns","city","school","major","occupation","personality","interests","bio"].forEach(key=>{next[key]=String(data.get(key)||"").trim()});
+    if(!next.displayName){showToast("先填寫姓名或暱稱吧");return}
+    if(next.age&&(Number(next.age)<18||Number(next.age)>99)){showToast("年齡請填寫 18 至 99 歲");return}
+    next.completed=true;playerProfile=next;saveLineState();renderLine();showToast("個人身份已儲存，五個人會記得這些資料");
+  }
+  function confirmLineRelationship(){
+    if(lineState.relationshipStatus==="dating"||lineState.affinity<75||lineState.interactionCount<25){showToast("再多相處一點時間吧");return}
+    lineState.relationshipStatus="dating";saveLineState();lineView="chat";renderLine();
+    sendLinePayload({type:"text",content:"我想清楚了，我願意和你正式交往。"});
+  }
   function backLinePage(){
     if(lineView==="friend-profile"){lineView=lineFriendProfilePreviousView||"chat";renderLine();return}
     lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;activeLineTab=linePreviousTab;renderLine();
@@ -1057,7 +1103,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
     const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:currentCharacterId,messages:messages,currentTime:getLineDeviceDateTime()})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:currentCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),playerProfile:playerProfile,relationship:{affinity:lineState.affinity,interactionCount:lineState.interactionCount,relationshipStatus:lineState.relationshipStatus}})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
@@ -1067,6 +1113,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const now=Date.now();
       replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,time:now}));
       lineState.messages=lineState.messages.slice(-100);
+      lineState.interactionCount=Math.min(10000,(lineState.interactionCount||0)+1);
+      const delta=Number.isFinite(Number(data.affinityDelta))?Math.max(-2,Math.min(2,Math.round(Number(data.affinityDelta)))):0;
+      lineState.affinity=Math.max(0,Math.min(100,(lineState.affinity||0)+delta));
       saveLineState();linePendingMessage=null;lineSending=false;renderLine();
     }catch(error){
       linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
@@ -1798,6 +1847,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="open-chat"){openLineChat(action.dataset.characterId);return}
         if(name==="open-profile"){openLineProfile();return}
         if(name==="open-friend-profile"){openLineFriendProfile();return}
+        if(name==="confirm-relationship"){confirmLineRelationship();return}
         if(name==="back"){backLinePage();return}
         if(name==="pick-avatar"){$("#lineAvatarInput")?.click();return}
         if(name==="toggle-stickers"){linePhotoPickerOpen=false;lineStickerPanelOpen=!lineStickerPanelOpen;renderLine();return}
@@ -1817,7 +1867,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   });
   appWindow.addEventListener("submit",e=>{
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage();return}
-    if(e.target&&e.target.id==="lineRemarkForm"){e.preventDefault();saveLineRemark()}
+    if(e.target&&e.target.id==="lineRemarkForm"){e.preventDefault();saveLineRemark();return}
+    if(e.target&&e.target.id==="playerProfileForm"){e.preventDefault();savePlayerProfile()}
   });
   appWindow.addEventListener("keydown",e=>{
     if(e.target&&e.target.id==="lineMessageInput"&&e.key==="Enter"){e.preventDefault();sendLineMessage()}
