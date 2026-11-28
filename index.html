@@ -877,7 +877,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return /^(?:affinityDelta|affinity_delta|relationshipDelta|好感度(?:變化|变化)?)\s*[:：=]?\s*-?\d+$/i.test(line);
   }
   function splitAssistantReply(value){
-    return String(value??"").replaceAll("\\r","").split("\\n").map(part=>part.trim()).filter(part=>part&&!isInternalAiMetadataLine(part));
+    return String(value??"").replaceAll("\r","").split("\n").map(part=>part.trim()).filter(part=>part&&!isInternalAiMetadataLine(part));
   }
   function loadLineStorage(){
     try{
