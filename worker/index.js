@@ -72,12 +72,13 @@ function getCharacterPrompt(characterId) {
 }
 
 function makeCurrentDatePrompt(currentTime) {
-  const date = typeof currentTime?.date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(currentTime.date) ? currentTime.date : "";
-  const time = typeof currentTime?.time === "string" && /^\\d{2}:\\d{2}(?::\\d{2})?$/.test(currentTime.time) ? currentTime.time : "";
-  const weekday = typeof currentTime?.weekday === "string" ? currentTime.weekday.replace(/[\\r\\n]/g, " ").slice(0, 16) : "";
-  const timeZone = typeof currentTime?.timeZone === "string" ? currentTime.timeZone.replace(/[\\r\\n]/g, " ").slice(0, 80) : "手機本地時區";
-  const utcOffset = typeof currentTime?.utcOffset === "string" && /^UTC[+-]\\d{2}:\\d{2}$/.test(currentTime.utcOffset) ? currentTime.utcOffset : "";
-  if (!date || !time) return "\\n\\n【時間資訊】\\n- 沒有收到玩家手機的即時日期時間，不要猜測今天日期或時間。";
+  const date = typeof currentTime?.date === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(currentTime.date) ? currentTime.date : "";
+  const time = typeof currentTime?.time === "string" && /^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$/.test(currentTime.time) ? currentTime.time : "";
+  const clean = value => typeof value === "string" ? value.replaceAll("\r", " ").replaceAll("\n", " ").slice(0, 80) : "";
+  const weekday = clean(currentTime?.weekday).slice(0, 16);
+  const timeZone = clean(currentTime?.timeZone) || "手機本地時區";
+  const utcOffset = typeof currentTime?.utcOffset === "string" && /^UTC[+-][0-9]{2}:[0-9]{2}$/.test(currentTime.utcOffset) ? currentTime.utcOffset : "";
+  if (!date || !time) return "\n\n【時間資訊】\n- 沒有收到玩家手機的即時日期時間，不要猜測今天日期或時間。";
   return [
     "",
     "【玩家手機即時時間】",
@@ -85,7 +86,7 @@ function makeCurrentDatePrompt(currentTime) {
     "- 本地時間：" + time + "（" + timeZone + (utcOffset ? "，" + utcOffset : "") + "）",
     "- 今天、昨天、明天、星期幾與週末等判斷，以這次提供的手機本地時間為準，不要使用伺服器時間或自行猜測。",
     "- 不要把這份時間提示原樣傳給玩家，也不要每次聊天都刻意報日期。"
-  ].join("\\n");
+  ].join("\n");
 }
 
 function makeHeaders(origin) {

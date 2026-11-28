@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#090b12">
 <title>五月天 · 乙女 AI 聊天</title>
-<!-- 1128hbd home-screen polish v2 -->
+<!-- Mayday Otome AI phone shell -->
 <style>
 :root{color-scheme:light;--ink:#15171b;--muted:#8b9099;--line:#e9eaed;--green:#06c755;--ios-blue:#087cff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -310,7 +310,7 @@ button{border:0;cursor:pointer}
 }
 
 
-/* Birthday wallpaper: one shared image for lock screen and home screen */
+/* Shared wallpaper for lock screen and home screen */
 .wallpaper,.home-wallpaper{background-image:url("/mayday-otome-ai/assets/wallpapers/monster-default.jpg");background-size:cover;background-position:center;background-repeat:no-repeat}
 .wallpaper:before{display:none}
 .wallpaper:after{background:linear-gradient(180deg,#00000008 0%,#00000000 38%,#02061155 100%)}
@@ -1282,23 +1282,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       });
     });
   }
-  const PHONE_AUDIO_BASE="/mayday-otome-ai/assets/voice/";
-  const PHONE_CALL_TURNS=[
-    {file:1,reply:"生日快乐！"},
-    {file:2,reply:"你有什么生日愿望嘛？"},
-    {file:3,reply:"哼哼，都没有愿望跟我有关系哦？"},
-    {file:4,reply:"那你今天准备干嘛呀？"},
-    {file:6,reply:"那我飞过去找你好不好？"},
-    {file:7,reply:"好像也是...我没有请假欸...要不你来找我？"},
-    {file:8,reply:"好啊好啊，但会不会太麻烦？"},
-    {file:9,reply:"真的假的！"},
-    {file:10,reply:"可以呀，到时候我去接你。"},
-    {file:11,reply:"那我就在家等你~"},
-    {file:12,reply:"要要要，我要吃！还要太阳饼。"},
-    {file:13,reply:"你最好了~我爱你~"},
-    {file:14,reply:"嗯呐嗯呐，快去吧。"},
-    {file:15,reply:"掰掰~"}
-  ];
+  const PHONE_AUDIO_BASE="";
+  const PHONE_CALL_TURNS=[];
   const PHONE_RECENTS_KEY="mayday_otome_phone_recents_v1";
   let phoneRecents=[];
   try{phoneRecents=JSON.parse(localStorage.getItem(PHONE_RECENTS_KEY)||"[]");if(!Array.isArray(phoneRecents))phoneRecents=[];}catch{phoneRecents=[];}
